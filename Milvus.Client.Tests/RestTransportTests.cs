@@ -51,7 +51,7 @@ public sealed class RestTransportTests
             : new MilvusClient(server.Channel, database: "test_db");
         MilvusCollection collection = client.GetCollection("items");
         await ReadAll(collection);
-        Assert.Equal("test-version", await client.GetVersionAsync());
+        Assert.Equal("test-version", await client.GetVersionAsync(cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(new[] { "Search", "Search", "HybridSearch", "Query", "GetVersion" }, server.GrpcMethods);
         Assert.Empty(server.RestRequests);
     }
@@ -64,7 +64,7 @@ public sealed class RestTransportTests
         server.HttpClient.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher;
         using MilvusClient client = server.CreateClient(rest: true);
         await ReadAll(client.GetCollection("items"));
-        Assert.Equal("test-version", await client.GetVersionAsync());
+        Assert.Equal("test-version", await client.GetVersionAsync(cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(new[] { "DescribeCollection", "GetVersion" }, server.GrpcMethods);
         Assert.Equal(new[] { "search", "search", "hybrid_search", "query" }, server.RestRequests.Select(request => request.Operation));
         Assert.All(server.RestRequests, request =>
@@ -163,8 +163,8 @@ public sealed class RestTransportTests
         using MilvusClient rest = server.CreateClient(rest: true);
         ReadOnlyMemory<float>[] vectors = empty ? [Vectors[0]] : [Vectors[0], Vectors[0]];
         var parameters = SearchOptions();
-        AssertSearchEqual(await grpc.GetCollection("items").SearchAsync("vector", vectors, SimilarityMetricType.L2, 2, parameters),
-            await rest.GetCollection("items").SearchAsync("vector", vectors, SimilarityMetricType.L2, 2, parameters));
+        AssertSearchEqual(await grpc.GetCollection("items").SearchAsync("vector", vectors, SimilarityMetricType.L2, 2, parameters, cancellationToken: TestContext.Current.CancellationToken),
+            await rest.GetCollection("items").SearchAsync("vector", vectors, SimilarityMetricType.L2, 2, parameters, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -174,8 +174,8 @@ public sealed class RestTransportTests
         using MilvusClient grpc = server.CreateClient(rest: false);
         using MilvusClient rest = server.CreateClient(rest: true);
         var options = new SearchParameters { ConsistencyLevel = ConsistencyLevel.Strong };
-        SearchResults expected = await grpc.GetCollection("items").SearchAsync("vector", Vectors, SimilarityMetricType.L2, 2, options);
-        SearchResults actual = await rest.GetCollection("items").SearchAsync("vector", Vectors, SimilarityMetricType.L2, 2, options);
+        SearchResults expected = await grpc.GetCollection("items").SearchAsync("vector", Vectors, SimilarityMetricType.L2, 2, options, cancellationToken: TestContext.Current.CancellationToken);
+        SearchResults actual = await rest.GetCollection("items").SearchAsync("vector", Vectors, SimilarityMetricType.L2, 2, options, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(actual.FieldsData);
         AssertSearchEqual(expected, actual);
     }
@@ -188,9 +188,9 @@ public sealed class RestTransportTests
         using var server = new ReadServer();
         using MilvusClient client = server.CreateClient(rest: true);
         await Assert.ThrowsAsync<NotSupportedException>(() => client.GetCollection("items").SearchAsync("vector", Vectors,
-            SimilarityMetricType.L2, 2, new SearchParameters { ConsistencyLevel = level }));
+            SimilarityMetricType.L2, 2, new SearchParameters { ConsistencyLevel = level }, cancellationToken: TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<NotSupportedException>(() => client.GetCollection("items").QueryAsync("key > 0",
-            new QueryParameters { ConsistencyLevel = level }));
+            new QueryParameters { ConsistencyLevel = level }, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Empty(server.GrpcMethods);
         Assert.Empty(server.RestRequests);
     }
@@ -200,7 +200,7 @@ public sealed class RestTransportTests
     {
         using var server = new ReadServer { Consistency = ConsistencyLevel.Session };
         using MilvusClient client = server.CreateClient(rest: true);
-        await Assert.ThrowsAsync<NotSupportedException>(() => client.GetCollection("items").SearchAsync("vector", Vectors, SimilarityMetricType.L2, 2));
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.GetCollection("items").SearchAsync("vector", Vectors, SimilarityMetricType.L2, 2, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(new[] { "DescribeCollection" }, server.GrpcMethods);
         Assert.Empty(server.RestRequests);
     }
@@ -213,7 +213,7 @@ public sealed class RestTransportTests
         await Assert.ThrowsAsync<MilvusException>(() => Query(client.GetCollection("items")));
         await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Query(client.GetCollection("items"))));
         Assert.Equal(2, server.GrpcMethods.Count(method => method == "DescribeCollection"));
-        await client.GetCollection("items").DescribeAsync();
+        await client.GetCollection("items").DescribeAsync(cancellationToken: TestContext.Current.CancellationToken);
         await Query(client.GetCollection("items"));
         Assert.Equal(3, server.GrpcMethods.Count(method => method == "DescribeCollection"));
     }
@@ -268,10 +268,10 @@ public sealed class RestTransportTests
         MilvusCollection collection = client.GetCollection("items");
         switch (type)
         {
-            case "float": await collection.SearchAsync("vector", Vectors, SimilarityMetricType.L2, 2, options); break;
-            case "binary": await collection.SearchAsync("vector", new ReadOnlyMemory<byte>[] { new byte[] { 1, 2 } }, SimilarityMetricType.Hamming, 2, options); break;
-            case "half": await collection.SearchAsync("vector", new ReadOnlyMemory<Half>[] { new Half[] { (Half)1 } }, SimilarityMetricType.L2, 2, options); break;
-            case "sparse": await collection.SearchAsync("sparse", SparseVectors, SimilarityMetricType.Ip, 2, options); break;
+            case "float": await collection.SearchAsync("vector", Vectors, SimilarityMetricType.L2, 2, options, cancellationToken: TestContext.Current.CancellationToken); break;
+            case "binary": await collection.SearchAsync("vector", new ReadOnlyMemory<byte>[] { new byte[] { 1, 2 } }, SimilarityMetricType.Hamming, 2, options, cancellationToken: TestContext.Current.CancellationToken); break;
+            case "half": await collection.SearchAsync("vector", new ReadOnlyMemory<Half>[] { new Half[] { (Half)1 } }, SimilarityMetricType.L2, 2, options, cancellationToken: TestContext.Current.CancellationToken); break;
+            case "sparse": await collection.SearchAsync("sparse", SparseVectors, SimilarityMetricType.Ip, 2, options, cancellationToken: TestContext.Current.CancellationToken); break;
         }
         using JsonDocument json = JsonDocument.Parse(Assert.Single(server.RestRequests).Body);
         JsonElement body = json.RootElement;
@@ -292,6 +292,25 @@ public sealed class RestTransportTests
         }
     }
 
+    [Fact]
+    public async Task REST_search_sends_typed_range_parameters_over_dictionary_entries()
+    {
+        using var server = new ReadServer();
+        using MilvusClient client = server.CreateClient(rest: true);
+        var options = SearchOptions();
+        options.ExtraParameters["radius"] = "9";
+        options.ExtraParameters["ef"] = "12";
+        options.Radius = 0.5f;
+        options.RangeFilter = 1.5f;
+        await client.GetCollection("items").SearchAsync("vector", Vectors, SimilarityMetricType.L2, 2, options,
+            cancellationToken: TestContext.Current.CancellationToken);
+        using JsonDocument json = JsonDocument.Parse(Assert.Single(server.RestRequests).Body);
+        JsonElement searchParams = json.RootElement.GetProperty("searchParams").GetProperty("params");
+        Assert.Equal(0.5, searchParams.GetProperty("radius").GetDouble());
+        Assert.Equal(1.5, searchParams.GetProperty("range_filter").GetDouble());
+        Assert.Equal(12, searchParams.GetProperty("ef").GetInt32());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -307,8 +326,8 @@ public sealed class RestTransportTests
         ];
         IReranker ranker = weighted ? new WeightedReranker(0.25f, 0.75f) : new RrfReranker(40);
         var parameters = new HybridSearchParameters { ConsistencyLevel = ConsistencyLevel.Strong, OutputFields = { "key", "value" } };
-        SearchResults expected = await grpc.GetCollection("items").HybridSearchAsync(requests, ranker, 5, parameters);
-        SearchResults actual = await rest.GetCollection("items").HybridSearchAsync(requests, ranker, 5, parameters);
+        SearchResults expected = await grpc.GetCollection("items").HybridSearchAsync(requests, ranker, 5, parameters, cancellationToken: TestContext.Current.CancellationToken);
+        SearchResults actual = await rest.GetCollection("items").HybridSearchAsync(requests, ranker, 5, parameters, cancellationToken: TestContext.Current.CancellationToken);
         AssertSearchEqual(expected, actual);
         Assert.Equal(5, actual.Limit);
         Assert.Equal(new long[] { 2 }, actual.Limits);
@@ -329,8 +348,8 @@ public sealed class RestTransportTests
         using MilvusClient grpc = server.CreateClient(rest: false);
         using MilvusClient rest = server.CreateClient(rest: true);
         var options = new QueryParameters { ConsistencyLevel = ConsistencyLevel.Strong, OutputFields = { "count(*)" } };
-        AssertFieldsEqual(await grpc.GetCollection("items").QueryAsync("key > 0", options),
-            await rest.GetCollection("items").QueryAsync("key > 0", options));
+        AssertFieldsEqual(await grpc.GetCollection("items").QueryAsync("key > 0", options, cancellationToken: TestContext.Current.CancellationToken),
+            await rest.GetCollection("items").QueryAsync("key > 0", options, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -351,7 +370,7 @@ public sealed class RestTransportTests
             case 3: options.GroupByField = "value"; break;
         }
         await Assert.ThrowsAsync<NotSupportedException>(() => client.GetCollection("items")
-            .SearchAsync("vector", Vectors, SimilarityMetricType.L2, 2, options));
+            .SearchAsync("vector", Vectors, SimilarityMetricType.L2, 2, options, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Empty(server.RestRequests);
         Assert.Empty(server.GrpcMethods);
     }
@@ -390,10 +409,10 @@ public sealed class RestTransportTests
             Content = new StringContent("""{"collectionName":"items","outputFields":["key","value"]}""")
         };
         request.Headers.Add("Accept-Type-Allow-Int64", "true");
-        using HttpResponseMessage response = await server.HttpClient.SendAsync(request);
+        using HttpResponseMessage response = await server.HttpClient.SendAsync(request, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(response.IsSuccessStatusCode);
         using MilvusClient grpc = server.CreateClient(rest: false);
-        Assert.Equal("test-version", await grpc.GetVersionAsync());
+        Assert.Equal("test-version", await grpc.GetVersionAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -407,7 +426,7 @@ public sealed class RestTransportTests
         using var client = new MilvusClient(server.Channel, "test_db", options, null, server.HttpClient);
         Task<IReadOnlyList<FieldData>> read = client.GetCollection("items").QueryAsync("key > 0",
             new QueryParameters { ConsistencyLevel = ConsistencyLevel.Strong }, cancel.Token);
-        await server.RequestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await server.RequestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken);
         if (!deadline) cancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
     }
@@ -469,7 +488,7 @@ public sealed class RestTransportTests
         using var server = new ReadServer { Empty = true };
         using MilvusClient rest = server.CreateClient(rest: true);
         await Assert.ThrowsAsync<MilvusException>(() => rest.GetCollection("items").SearchAsync("vector",
-            new[] { Vectors[0], Vectors[0] }, SimilarityMetricType.L2, 2, SearchOptions()));
+            new[] { Vectors[0], Vectors[0] }, SimilarityMetricType.L2, 2, SearchOptions(), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -492,10 +511,10 @@ public sealed class RestTransportTests
             await release.Task;
         };
         using MilvusClient client = server.CreateClient(rest: true);
-        Task<IReadOnlyList<FieldData>> read = client.GetCollection("items").QueryAsync("key > 0");
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Task<IReadOnlyList<FieldData>> read = client.GetCollection("items").QueryAsync("key > 0", cancellationToken: TestContext.Current.CancellationToken);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken);
         server.Consistency = ConsistencyLevel.Session;
-        await client.AlterAliasAsync("other", "items");
+        await client.AlterAliasAsync("other", "items", cancellationToken: TestContext.Current.CancellationToken);
         release.SetResult();
         await Assert.ThrowsAsync<NotSupportedException>(() => read);
         Assert.Equal(2, server.GrpcMethods.Count(method => method == "DescribeCollection"));
@@ -507,7 +526,7 @@ public sealed class RestTransportTests
     {
         using var server = new ReadServer();
         using MilvusClient client = server.CreateClient(rest: true);
-        await client.GetCollection("items").QueryAsync("key > 0", new QueryParameters { Limit = 2, Offset = 1 });
+        await client.GetCollection("items").QueryAsync("key > 0", new QueryParameters { Limit = 2, Offset = 1 }, cancellationToken: TestContext.Current.CancellationToken);
         using JsonDocument body = JsonDocument.Parse(Assert.Single(server.RestRequests).Body);
         Assert.Equal("Bounded", body.RootElement.GetProperty("consistencyLevel").GetString());
         Assert.Equal(2, body.RootElement.GetProperty("limit").GetInt32());
@@ -533,8 +552,8 @@ public sealed class RestTransportTests
         using MilvusClient rest = server.CreateClient(rest: true);
         QueryParameters? options = optionState == "null" ? null : new QueryParameters();
         if (optionState == "accessed") Assert.Empty(options!.OutputFields);
-        IReadOnlyList<FieldData> expected = await grpc.GetCollection("items").QueryAsync("key > 0", options);
-        IReadOnlyList<FieldData> actual = await rest.GetCollection("items").QueryAsync("key > 0", options);
+        IReadOnlyList<FieldData> expected = await grpc.GetCollection("items").QueryAsync("key > 0", options, cancellationToken: TestContext.Current.CancellationToken);
+        IReadOnlyList<FieldData> actual = await rest.GetCollection("items").QueryAsync("key > 0", options, cancellationToken: TestContext.Current.CancellationToken);
         using JsonDocument body = JsonDocument.Parse(Assert.Single(server.RestRequests).Body);
         Assert.Empty(body.RootElement.GetProperty("outputFields").EnumerateArray());
         Assert.Equal("key", Assert.Single(actual).FieldName);
@@ -552,8 +571,8 @@ public sealed class RestTransportTests
         using MilvusClient grpc = server.CreateClient(rest: false);
         using MilvusClient rest = server.CreateClient(rest: true);
         var options = new QueryParameters { Limit = limit, OutputFields = { "key" } };
-        IReadOnlyList<FieldData> expected = await grpc.GetCollection("items").QueryAsync("key > 0", options);
-        IReadOnlyList<FieldData> actual = await rest.GetCollection("items").QueryAsync("key > 0", options);
+        IReadOnlyList<FieldData> expected = await grpc.GetCollection("items").QueryAsync("key > 0", options, cancellationToken: TestContext.Current.CancellationToken);
+        IReadOnlyList<FieldData> actual = await rest.GetCollection("items").QueryAsync("key > 0", options, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(expectedRows, Assert.Single(actual).RowCount);
         AssertFieldsEqual(expected, actual);
         using JsonDocument body = JsonDocument.Parse(Assert.Single(server.RestRequests).Body);
@@ -571,7 +590,7 @@ public sealed class RestTransportTests
         using MilvusClient client = server.CreateClient(rest: true);
         var options = new QueryParameters { Limit = limit, Offset = offset };
         if (count) options.OutputFields.Add(" count(*) ");
-        await Assert.ThrowsAnyAsync<ArgumentException>(() => client.GetCollection("items").QueryAsync("key > 0", options));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => client.GetCollection("items").QueryAsync("key > 0", options, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Empty(server.RestRequests);
     }
 

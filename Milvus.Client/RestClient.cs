@@ -65,7 +65,7 @@ internal sealed class RestClient(HttpClient httpClient, string? database, DateTi
                 if (parameters?.Offset is { } offset) writer.WriteNumber("offset", offset);
                 writer.WritePropertyName("data");
                 writeData(writer);
-                WriteSearchParams(writer, "searchParams", metric, parameters?.ExtraParameters,
+                WriteSearchParams(writer, "searchParams", metric, CombineSearchParams(parameters),
                     parameters?.IgnoreGrowing, parameters?.GracefulTime);
                 WriteConsistency(writer, parameters?.ConsistencyLevel ?? description.ConsistencyLevel);
             },
@@ -262,6 +262,18 @@ internal sealed class RestClient(HttpClient httpClient, string? database, DateTi
         writer.WriteEndArray();
     }
 
+    private static IDictionary<string, string>? CombineSearchParams(SearchParameters? parameters)
+    {
+        if (parameters is null || (parameters.Radius is null && parameters.RangeFilter is null))
+            return parameters?.ExtraParameters;
+        Dictionary<string, string> combined = new(parameters.ExtraParameters);
+        if (parameters.Radius is { } radius)
+            combined[Constants.Radius] = radius.ToString(CultureInfo.InvariantCulture);
+        if (parameters.RangeFilter is { } rangeFilter)
+            combined[Constants.RangeFilter] = rangeFilter.ToString(CultureInfo.InvariantCulture);
+        return combined;
+    }
+
     private static void WriteSearchParams(Utf8JsonWriter writer, string name, SimilarityMetricType metric,
         IDictionary<string, string>? parameters, bool? ignoreGrowing, ulong? gracefulTime)
     {
@@ -328,7 +340,7 @@ internal sealed class RestClient(HttpClient httpClient, string? database, DateTi
         VectorAnnSearchRequest<Half> value => value.Vectors.Count,
 #endif
         SparseVectorAnnSearchRequest<float> value => value.Vectors.Count,
-        TextAnnSearchRequest value => value.QueryTexts.Count,
+        TextAnnSearchRequest value => value.Texts.Count,
         _ => throw new ArgumentException("Unsupported hybrid search request.", nameof(request))
     };
 
@@ -344,7 +356,7 @@ internal sealed class RestClient(HttpClient httpClient, string? database, DateTi
             case SparseVectorAnnSearchRequest<float> value: WriteSparse(writer, value.Vectors); break;
             case TextAnnSearchRequest value:
                 writer.WriteStartArray();
-                foreach (string text in value.QueryTexts) writer.WriteStringValue(text);
+                foreach (string text in value.Texts) writer.WriteStringValue(text);
                 writer.WriteEndArray();
                 break;
             default: throw new ArgumentException("Unsupported hybrid search request.", nameof(request));

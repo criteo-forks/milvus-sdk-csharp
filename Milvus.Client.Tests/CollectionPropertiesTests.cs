@@ -22,8 +22,8 @@ public sealed class CollectionPropertiesTests
         };
         FieldSchema[] fields = Fields();
         var collection = useSchema
-            ? await client.CreateCollectionAsync("items", properties, new CollectionSchema(fields), ConsistencyLevel.Strong, 2)
-            : await client.CreateCollectionAsync("items", properties, fields, ConsistencyLevel.Strong, 2);
+            ? await client.CreateCollectionAsync("items", properties, new CollectionSchema(fields), ConsistencyLevel.Strong, 2, cancellationToken: TestContext.Current.CancellationToken)
+            : await client.CreateCollectionAsync("items", properties, fields, ConsistencyLevel.Strong, 2, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("items", collection.Name);
         var request = Assert.Single(server.Requests);
@@ -42,8 +42,8 @@ public sealed class CollectionPropertiesTests
         using var client = new MilvusClient(server.Channel, database: "tenant_db");
         FieldSchema[] fields = Fields();
         var collection = useSchema
-            ? await client.CreateCollectionAsync("items", new CollectionSchema(fields), default)
-            : await client.CreateCollectionAsync("items", fields, default);
+            ? await client.CreateCollectionAsync("items", new CollectionSchema(fields), default, cancellationToken: TestContext.Current.CancellationToken)
+            : await client.CreateCollectionAsync("items", fields, default, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("items", collection.Name);
         var request = Assert.Single(server.Requests);
         Assert.Empty(request.Properties);
@@ -61,15 +61,15 @@ public sealed class CollectionPropertiesTests
         var schema = new CollectionSchema(fields);
         if (useSchema)
         {
-            await client.CreateCollectionAsync("items", schema);
-            await client.CreateCollectionAsync("items", null, schema);
-            await client.CreateCollectionAsync("items", new Dictionary<string, string>(), schema);
+            await client.CreateCollectionAsync("items", schema, cancellationToken: TestContext.Current.CancellationToken);
+            await client.CreateCollectionAsync("items", null, schema, cancellationToken: TestContext.Current.CancellationToken);
+            await client.CreateCollectionAsync("items", new Dictionary<string, string>(), schema, cancellationToken: TestContext.Current.CancellationToken);
         }
         else
         {
-            await client.CreateCollectionAsync("items", fields);
-            await client.CreateCollectionAsync("items", null, fields);
-            await client.CreateCollectionAsync("items", new Dictionary<string, string>(), fields);
+            await client.CreateCollectionAsync("items", fields, cancellationToken: TestContext.Current.CancellationToken);
+            await client.CreateCollectionAsync("items", null, fields, cancellationToken: TestContext.Current.CancellationToken);
+            await client.CreateCollectionAsync("items", new Dictionary<string, string>(), fields, cancellationToken: TestContext.Current.CancellationToken);
         }
         Assert.Equal(3, server.Requests.Count);
         Assert.All(server.Requests, request =>
